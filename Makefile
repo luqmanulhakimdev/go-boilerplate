@@ -1,35 +1,40 @@
-.PHONY : build build-darwin coverage
+APP_NAME := go-template
+BIN_DIR := bin
 
-build: main.go
-	GOOS=linux GOARCH=amd64 go build -ldflags '-s -w' -o go-template-linux
+.PHONY: help run build test test-cover lint tidy migrate-up migrate-down migrate-reset docker-up docker-down
 
-build-darwin: main.go
-	GOOS=darwin GOARCH=amd64 go build -ldflags '-s -w' -o go-template-darwin
+help: ## Show available make targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-run:
-	go run *.go -config_name=config.local
+run: ## Run the API server locally
+	go run ./cmd/api -config=configs/config.yaml
 
-mocks:
-	mockgen -source=controllers/health/c_health.go -destination=mocks/health/health_controller_mock.go -package=mocks
-	mockgen -source=services/health/s_health.go -destination=mocks/health/health_service_mock.go -package=mocks
-	
-	mockgen -source=controllers/setting/c_setting.go -destination=mocks/setting/setting_controller_mock.go -package=mocks
-	mockgen -source=services/setting/s_setting.go -destination=mocks/setting/setting_service_mock.go -package=mocks
-	
-	mockgen -source=controllers/scheduler/c_scheduler.go -destination=mocks/scheduler/scheduler_controller_mock.go -package=mocks
-	mockgen -source=services/scheduler/s_scheduler.go -destination=mocks/scheduler/scheduler_service_mock.go -package=mocks
+build: ## Build API and migration binaries
+	mkdir -p $(BIN_DIR)
+	CGO_ENABLED=0 go build -ldflags="-s -w" -o $(BIN_DIR)/api ./cmd/api
+	CGO_ENABLED=0 go build -ldflags="-s -w" -o $(BIN_DIR)/migrate ./cmd/migrate
 
-	mockgen -source=client/redis/redis.go -destination=mocks/redis/redis.go -package=mocks
-test:
-	GOPRIVATE=github.com/luqmanulhakimdev go test ./... --count=1 -v -race -short
+test: ## Run all unit tests with race detector
+	go test -race -count=1 -v ./...
 
-coverage:
-	go test -race -coverprofile=cover.out ./...
-	go tool cover -html cover.out
+test-cover: ## Run tests and generate coverage report
+	go test -race -count=1 -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
 
-coverage-all:
-	go test -v -coverpkg=./... -coverprofile=profile.cov ./...
-	go tool cover -func profile.cov
+tidy: ## Tidy and verify Go module dependencies
+	go mod tidy && go mod verify
 
-generate-swagger:
-	swag init -g main.go --output docs --parseDependency
+migrate-up: ## Run all up database migrations
+	go run ./cmd/migrate -config=configs/config.yaml -direction=up
+
+migrate-down: ## Rollback the last database migration
+	go run ./cmd/migrate -config=configs/config.yaml -direction=down
+
+migrate-reset: ## Rollback all database migrations
+	go run ./cmd/migrate -config=configs/config.yaml -direction=reset
+
+docker-up: ## Start PostgreSQL, Redis, and Kafka via Docker Compose
+	docker compose up -d
+
+docker-down: ## Stop Docker Compose services
+	docker compose down

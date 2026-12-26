@@ -1,0 +1,86 @@
+app:
+  name: go-template
+  env: development
+  version: 1.0.0
+
+http:
+  host: 0.0.0.0
+  port: 8080
+  read_timeout: 15s
+  write_timeout: 15s
+  idle_timeout: 60s
+  shutdown_timeout: 15s
+
+log:
+  level: info
+  format: json
+
+database:
+  dsn: postgres://postgres:postgres@localhost:5432/go_template?sslmode=disable
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 5m
+  auto_migrate: true
+
+redis:
+  enabled: true
+  addr: localhost:6379
+  password: ""
+  db: 0
+  default_ttl: 5m
+  dial_timeout: 5s
+  read_timeout: 3s
+  write_timeout: 3s
+
+kafka:
+  enabled: false
+  brokers:
+    - localhost:9092
+  topic_items: items.events
+  consumer_group: go-template-group
+
+jwt:
+  secret: change-me-in-production-super-secret-key
+  issuer: go-template
+  access_ttl: 15m
+  refresh_ttl: 168h
+
+scheduler:
+  enabled: true
+  heartbeat_spec: "@every 1m"
+  cleanup_spec: "0 0 * * *"
+
+external_api:
+  base_url: https://jsonplaceholder.typicode.com
+  api_key: ""
+  timeout: 5s
+  max_retries: 2
+  retry_base_delay: 200ms
+
+cors:
+  allowed_origins:
+    - "*"
+  allowed_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+    - OPTIONS
+  allowed_headers:
+    - Origin
+    - Content-Type
+    - Accept
+    - Authorization
+    - X-Correlation-ID
+    - X-Request-ID
+    - Idempotency-Key
+
+rate_limit:
+  enabled: true
+  requests_per_second: 20
+  burst: 40
+
+idempotency:
+  enabled: true
+  ttl: 24h
